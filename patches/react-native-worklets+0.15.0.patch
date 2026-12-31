@@ -1,0 +1,29 @@
+diff --git a/node_modules/react-native-worklets/android/CMakeLists.txt b/node_modules/react-native-worklets/android/CMakeLists.txt
+index 50c92e7..aae05a6 100644
+--- a/node_modules/react-native-worklets/android/CMakeLists.txt
++++ b/node_modules/react-native-worklets/android/CMakeLists.txt
+@@ -1,6 +1,10 @@
+ project(Worklets)
+ cmake_minimum_required(VERSION 3.16)
+ 
++if(CMAKE_HOST_WIN32)
++  set(CMAKE_OBJECT_PATH_MAX 200)
++endif()
++
+ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+ 
+ set(CMAKE_CXX_STANDARD 20)
+diff --git a/node_modules/react-native-worklets/android/build.gradle.kts b/node_modules/react-native-worklets/android/build.gradle.kts
+index 5bf77b5..18e7622 100644
+--- a/node_modules/react-native-worklets/android/build.gradle.kts
++++ b/node_modules/react-native-worklets/android/build.gradle.kts
+@@ -213,7 +213,8 @@ extensions.configure<LibraryExtension> {
+                     "-DWORKLETS_VERSION=$WORKLETS_VERSION",
+                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                     "-DWORKLETS_FEATURE_FLAGS=$WORKLETS_FEATURE_FLAGS",
+-                    "-DHERMES_V1_ENABLED=$HERMES_V1_ENABLED"
++                    "-DHERMES_V1_ENABLED=$HERMES_V1_ENABLED",
++                    "-DCMAKE_OBJECT_PATH_MAX=128"
+                 )
+                 abiFilters.addAll(reactNativeArchitectures())
+                 targets("worklets")

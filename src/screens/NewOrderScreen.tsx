@@ -1,10 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 export default function NewOrderScreen() {
+  const { t } = useTranslation();
+
   return (
     <View style={styles.container}>
-      <Text style={styles.text}>New Order Screen - To be implemented</Text>
+      <Text style={styles.text}>{t('placeholders.newOrder')}</Text>
     </View>
   );
 }

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   FlatList,
@@ -7,28 +8,50 @@ import {
   StyleSheet,
   ActivityIndicator,
   Linking,
+  RefreshControl,
 } from 'react-native';
-import { customerAPI } from '../services/api';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../utils/AuthContext';
+import { getCustomers } from '../services/supabaseData';
 import { Customer } from '../types';
 
-export default function CustomersScreen({ navigation }: any) {
+export default function CustomersScreen() {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const { shopId } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = async () => {
+  const fetchCustomers = useCallback(async (refresh = false) => {
+    if (!shopId) {
+      setLoading(false);
+      return;
+    }
+    if (refresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
-      const response = await customerAPI.getCustomers();
-      setCustomers(response.data);
+      setCustomers(await getCustomers(shopId));
     } catch (error) {
-      console.error('Error fetching customers:', error);
+      Alert.alert(
+        t('common.error'),
+        t('customers.loadFailed', {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, [shopId, t]);
+
+  useFocusEffect(useCallback(() => {
+    void fetchCustomers();
+  }, [fetchCustomers]));
 
   const renderCustomer = ({ item }: { item: Customer }) => (
     <TouchableOpacity style={styles.customerCard}>
@@ -50,12 +73,14 @@ export default function CustomersScreen({ navigation }: any) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Customers</Text>
+        <Text numberOfLines={2} style={styles.title}>
+          {t('customers.title')}
+        </Text>
         <TouchableOpacity
           style={styles.addButton}
-          onPress={() => navigation.navigate('AddCustomer')}
+          onPress={() => router.push('/customer/add')}
         >
-          <Text style={styles.addButtonText}>+ Add</Text>
+          <Text style={styles.addButtonText}>+ {t('customers.add')}</Text>
         </TouchableOpacity>
       </View>
       <FlatList
@@ -63,6 +88,12 @@ export default function CustomersScreen({ navigation }: any) {
         renderItem={renderCustomer}
         keyExtractor={(item) => item.id.toString()}
         contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void fetchCustomers(true)}
+          />
+        }
       />
     </View>
   );
@@ -98,6 +129,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   addButtonText: {
     color: '#fff',

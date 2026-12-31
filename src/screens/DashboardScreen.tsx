@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import {
+  Alert,
   View,
   Text,
   FlatList,
@@ -8,50 +9,88 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
-import { orderAPI } from '../services/api';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { getOrders } from '../services/supabaseData';
 import { Order } from '../types';
+import { useAuth } from '../utils/AuthContext';
 
-export default function DashboardScreen({ navigation }: any) {
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 2,
+});
+
+export default function DashboardScreen() {
+  const router = useRouter();
+  const { t, i18n } = useTranslation();
+  const { shopId } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async (refresh = false) => {
+    if (!shopId) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    if (refresh) {
+      setRefreshing(true);
+    }
     try {
-      const response = await orderAPI.getOrders();
-      setOrders(response.data);
+      setOrders(await getOrders(shopId));
     } catch (error) {
-      console.error('Error fetching orders:', error);
+      Alert.alert(
+        t('common.error'),
+        t('dashboard.loadFailed', {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [shopId, t]);
+
+  useEffect(() => {
+    void fetchOrders();
+  }, [fetchOrders]);
 
   const onRefresh = () => {
-    setRefreshing(true);
-    fetchOrders();
+    void fetchOrders(true);
   };
 
   const renderOrder = ({ item }: { item: Order }) => (
     <TouchableOpacity
       style={styles.orderCard}
-      onPress={() => navigation.navigate('EditOrder', { orderId: item.id })}
+      onPress={() =>
+        router.push({
+          pathname: '/order/[id]',
+          params: { id: item.id.toString() },
+        })
+      }
     >
       <View style={styles.cardHeader}>
-        <Text style={styles.customerName}>{item.customer.name}</Text>
-        <Text style={styles.charge}>₹{item.charge}</Text>
+        <Text numberOfLines={2} style={styles.customerName}>
+          {item.customer.name}
+        </Text>
+        <Text style={styles.charge}>{currencyFormatter.format(item.charge)}</Text>
       </View>
       <Text style={styles.mobile}>{item.customer.mobile}</Text>
       <View style={styles.cardDetails}>
-        <Text style={styles.detailText}>Type: {item.clothType}</Text>
-        <Text style={styles.detailText}>Items: {item.numberOfItems}</Text>
         <Text style={styles.detailText}>
-          Delivery: {new Date(item.deliveryDate).toLocaleDateString()}
+          {t('dashboard.type', { type: item.clothType })}
+        </Text>
+        <Text style={styles.detailText}>
+          {t('dashboard.items', { count: item.numberOfItems })}
+        </Text>
+        <Text style={styles.detailText}>
+          {t('dashboard.delivery', {
+            date: new Intl.DateTimeFormat(
+              i18n.language === 'ml' ? 'ml-IN' : 'en-IN',
+            ).format(new Date(item.deliveryDate)),
+          })}
         </Text>
       </View>
     </TouchableOpacity>
@@ -68,7 +107,7 @@ export default function DashboardScreen({ navigation }: any) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Orders</Text>
+        <Text style={styles.title}>{t('dashboard.title')}</Text>
       </View>
       <FlatList
         data={orders}
@@ -79,7 +118,7 @@ export default function DashboardScreen({ navigation }: any) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No orders found</Text>
+          <Text style={styles.emptyText}>{t('dashboard.noOrders')}</Text>
         }
       />
     </View>
@@ -129,14 +168,18 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   customerName: {
+    flex: 1,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1f2937',
+    flexShrink: 1,
   },
   charge: {
+    flexShrink: 0,
     fontSize: 18,
     fontWeight: 'bold',
     color: '#3b82f6',
+    marginLeft: 8,
   },
   mobile: {
     fontSize: 14,

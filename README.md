@@ -5,16 +5,13 @@ React Native mobile app for the Tailor Order Management System. Built with Expo 
 ## Features
 
 ✅ **Implemented:**
-- User Authentication (Login/Signup)
-- Orders Dashboard with list view
-- Customers List with clickable phone numbers
-- Bottom Tab Navigation
-- API Integration with existing backend
-- Pull-to-refresh functionality
+- Supabase phone-number OTP sign-in
+- Shop setup and account-scoped Supabase data
+- Orders dashboard and customer list
+- Device authentication when supported and enrolled
+- Bottom tab navigation
 
 🚧 **To be Implemented:**
-- Shop Setup Screen
-- Add Customer Form
 - New Order Form with measurements
 - Edit Order Screen
 - Camera integration for photos
@@ -44,23 +41,23 @@ npm start
 
 ## Configuration
 
-### API Endpoint
+### Supabase setup
 
-Update the API URL in `src/services/api.ts`:
+1. Copy `.env.example` to `.env`. In the Supabase project dashboard, open
+   **Project Settings → API** and copy the Project URL and the client-safe
+   publishable key (or legacy anon key) into `EXPO_PUBLIC_SUPABASE_URL` and
+   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or `EXPO_PUBLIC_SUPABASE_ANON_KEY`).
+   Never put a `service_role` or `sb_secret_` key in the app.
+2. In **Authentication → Sign In / Providers**, enable **Phone** and configure
+   an SMS provider. SMS OTP sign-in cannot work until a provider is configured.
+3. Open **SQL Editor** and run the SQL in
+   `supabase/migrations/20261231143000_initial_schema.sql` to create the tables
+   and row-level security policies.
+4. Restart Expo with a cleared cache after changing environment variables:
+   `npx expo start -c`.
 
-**For Production (Vercel):**
-```typescript
-const API_URL = 'https://tailor-app-nextjs.vercel.app/api';
-```
-
-**For Local Development:**
-1. Find your computer's local IP address:
-   - Windows: `ipconfig` (look for IPv4 Address)
-   - Mac/Linux: `ifconfig` or `ip addr`
-2. Update the URL:
-```typescript
-const API_URL = 'http://192.168.1.X:3000/api'; // Replace X with your IP
-```
+The mobile app queries Supabase directly through `src/lib/supabase.ts`; row
+access is restricted by the migration's owner-based RLS policies.
 
 ## Running the App
 
@@ -75,16 +72,22 @@ npm run android
 ```
 
 ### On Physical Device
-1. Install **Expo Go** from App Store/Play Store
+1. Install the project's development build (required for native device-authentication support)
 2. Run `npm start`
-3. Scan the QR code with your phone camera (iOS) or Expo Go app (Android)
+3. Scan the QR code with the installed development build
 
 ## Project Structure
 
 ```
 src/
-├── components/          # Reusable UI components
-├── navigation/          # React Navigation setup
+├── app/                 # Expo Router routes and layouts
+│   ├── _layout.tsx      # Root stack and auth-based route protection
+│   ├── index.tsx        # Initial route redirect
+│   ├── (auth)/          # Login and signup routes
+│   ├── (tabs)/          # Orders, customers, and new-order tabs
+│   ├── customer/add.tsx
+│   ├── order/[id].tsx
+│   └── shop-setup.tsx
 ├── screens/            # App screens
 │   ├── LoginScreen.tsx
 │   ├── SignupScreen.tsx
@@ -94,30 +97,23 @@ src/
 │   ├── NewOrderScreen.tsx
 │   ├── EditOrderScreen.tsx
 │   └── ShopSetupScreen.tsx
-├── services/           # API integration
-│   └── api.ts
+├── services/           # Supabase data access
+│   └── supabaseData.ts
 ├── types/              # TypeScript types
 │   └── index.ts
 └── utils/              # Utilities
     └── AuthContext.tsx
 ```
 
-## API Integration
-
-The app connects to your existing Next.js backend API. All endpoints are configured in `src/services/api.ts`:
-
-- `POST /api/auth/login` - User login
-- `POST /api/auth/signup` - User registration
-- `GET /api/orders` - Fetch all orders
-- `GET /api/customers` - Fetch all customers
-- `POST /api/orders` - Create new order
-- `PUT /api/orders/:id` - Update order
+Expo Router uses `src/app` for file-based navigation. The existing screen components
+remain in `src/screens`, and `AuthContext` continues to provide the current auth state.
 
 ## Authentication
 
-- Uses JWT tokens stored in AsyncStorage
-- Automatic token injection in API requests
-- Protected routes with authentication context
+- Phone-number OTP is provided by Supabase Auth; new users are created when
+  their phone is verified.
+- Native auth sessions are stored with SecureStore. Web uses AsyncStorage.
+- Device authentication is an additional local app lock, not server sign-in.
 
 ## Development Tips
 
@@ -137,19 +133,22 @@ expo start -c
 
 ### Common Issues
 
-**1. Can't connect to API:**
-- Ensure your backend is running
-- Check your API_URL configuration
-- For local dev, ensure phone and computer are on same WiFi network
+**1. OTP is not received:**
+- Confirm the Phone provider is enabled and an SMS provider is configured in
+  Supabase Authentication settings.
+- Enter the full phone number including the country code (for example `+91`).
 
-**2. Module not found:**
+**2. Supabase reports a missing table:**
+- Run the initial migration SQL from the Supabase Dashboard SQL Editor.
+
+**3. Module not found:**
 ```bash
 rm -rf node_modules
 npm install
 expo start -c
 ```
 
-**3. iOS build issues:**
+**4. iOS build issues:**
 ```bash
 cd ios
 pod install
@@ -158,6 +157,13 @@ npm run ios
 ```
 
 ## Building for Production
+
+After adding or changing native packages, rebuild and reinstall the development
+client:
+
+```bash
+eas build --platform android --profile development
+```
 
 ### Android APK
 ```bash
@@ -171,19 +177,15 @@ eas build --platform ios --profile preview
 
 Note: Requires Expo Application Services (EAS) account.
 
-## Next Steps
+## Remaining Work
 
-To complete the app, implement these remaining screens:
-
-1. **ShopSetupScreen** - Shop name configuration
-2. **AddCustomerScreen** - Form with name and mobile fields
-3. **NewOrderScreen** - Multi-step form with:
+- **NewOrderScreen** - Multi-step form with:
    - Customer selection
    - Cloth type selection
    - Measurements input
    - Photo capture/upload
    - Delivery date picker
-4. **EditOrderScreen** - Similar to NewOrder but with pre-filled data
+- **EditOrderScreen** - Similar to NewOrder but with pre-filled data
 
 ## Camera Integration
 
